@@ -1,0 +1,52 @@
+# 07-rbac.yaml — ServiceAccount + Role + RoleBinding: read-only access to Pods
+# Apply:  kubectl apply -f 07-rbac.yaml
+# Verify: kubectl auth can-i get pods --as=system:serviceaccount:default:pod-reader
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: pod-reader
+  namespace: default
+  labels:
+    app: demo
+    env: lab
+  annotations:
+    course.k8s.io/module: "07-security"
+    course.k8s.io/description: "Identity used by the read-only-pods workload/lab"
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: pod-reader
+  namespace: default          # a Role is namespaced — it only grants access here
+  labels:
+    app: demo
+    env: lab
+rules:
+  # Each rule = which apiGroups + resources + verbs are allowed.
+  - apiGroups: [""]           # "" is the core API group (pods live here)
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]   # read-only: no create/update/delete
+  # Reading pod logs requires the pods/log subresource:
+  - apiGroups: [""]
+    resources: ["pods/log"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: pod-reader-binding
+  namespace: default
+  labels:
+    app: demo
+    env: lab
+# A RoleBinding grants the Role's permissions to the listed subjects,
+# but ONLY inside this namespace.
+subjects:
+  - kind: ServiceAccount
+    name: pod-reader
+    namespace: default
+roleRef:
+  kind: Role                  # must match the object referenced below
+  name: pod-reader
+  apiGroup: rbac.authorization.k8s.io

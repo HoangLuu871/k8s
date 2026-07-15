@@ -1,0 +1,89 @@
+# A HorizontalPodAutoscaler using the stable autoscaling/v2 API.
+# It scales the "php-apache" Deployment between 1 and 10 replicas,
+# targeting 50% average CPU utilisation. A memory metric is included
+# to show multiple metrics; the HPA scales on whichever demands MORE
+# replicas. Requires metrics-server to be installed in the cluster.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: php-apache
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: php-apache
+  minReplicas: 1
+  maxReplicas: 10
+  metrics:
+    # 1. CPU as a percentage of the Pod's CPU *request*.
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 50
+    # 2. Memory as an absolute average value per Pod.
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: AverageValue
+          averageValue: 100Mi
+  # Optional: tune how aggressively the HPA reacts (v2 feature).
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 0     # scale up immediately
+      policies:
+        - type: Percent
+          value: 100                    # allow doubling
+          periodSeconds: 15
+    scaleDown:
+      stabilizationWindowSeconds: 300   # wait 5m of low load before scaling down
+      policies:
+        - type: Percent
+          value: 50
+          periodSeconds: 60
+---
+# The workload the HPA targets. It MUST declare CPU/memory requests,
+# otherwise the HPA cannot compute utilisation and stays "unknown".
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: php-apache
+  labels:
+    app: php-apache
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: php-apache
+  template:
+    metadata:
+      labels:
+        app: php-apache
+    spec:
+      containers:
+        - name: php-apache
+          image: registry.k8s.io/hpa-example    # a small CPU-burning PHP app
+          ports:
+            - containerPort: 80
+          resources:
+            requests:
+              cpu: "200m"
+              memory: "64Mi"
+            limits:
+              cpu: "500m"
+              memory: "128Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: php-apache
+  labels:
+    app: php-apache
+spec:
+  selector:
+    app: php-apache
+  ports:
+    - port: 80
+      targetPort: 80

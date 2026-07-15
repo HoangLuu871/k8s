@@ -1,0 +1,64 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: probes-demo
+  labels:
+    app: probes-demo
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app: probes-demo
+  template:
+    metadata:
+      labels:
+        app: probes-demo
+    spec:
+      containers:
+        - name: web
+          image: nginx:1.27
+          ports:
+            - containerPort: 80
+
+          # 1. startupProbe — gives a slow-booting app time to come up.
+          #    While it is running, liveness & readiness are DISABLED.
+          #    Here: allow up to 30 * 5s = 150s to start before giving up.
+          startupProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 0
+            periodSeconds: 5
+            failureThreshold: 30      # 30 failures * 5s = 150s budget
+            timeoutSeconds: 2
+
+          # 2. readinessProbe — is the container ready to receive traffic?
+          #    On failure the Pod is removed from Service Endpoints
+          #    (no traffic) but is NOT restarted.
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            periodSeconds: 10
+            failureThreshold: 3
+            successThreshold: 1
+            timeoutSeconds: 2
+
+          # 3. livenessProbe — is the container still healthy?
+          #    On failure the kubelet KILLS and RESTARTS the container.
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 80
+            periodSeconds: 10
+            failureThreshold: 3
+            timeoutSeconds: 2
+
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "200m"
+              memory: "128Mi"

@@ -1,0 +1,74 @@
+# A Deployment demonstrating resource requests & limits and the
+# resulting QoS class. Because every container sets requests == limits
+# for BOTH cpu and memory, each Pod lands in the "Guaranteed" QoS class
+# (the highest priority, last to be evicted under node pressure).
+#
+# - requests: what the scheduler reserves; used to pick a node and, for
+#   CPU, as the baseline for HPA utilisation.
+# - limits:   the hard ceiling the kubelet enforces. Exceeding the memory
+#   limit gets the container OOMKilled; exceeding the CPU limit throttles it.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: resources-demo
+  labels:
+    app: resources-demo
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: resources-demo
+  template:
+    metadata:
+      labels:
+        app: resources-demo
+    spec:
+      containers:
+        - name: app
+          image: nginx:1.27
+          ports:
+            - containerPort: 80
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "100m"        # == request  → Guaranteed QoS
+              memory: "128Mi"    # == request  → Guaranteed QoS
+---
+# A LimitRange sets DEFAULTS and bounds for any Pod in the namespace
+# that does not specify its own requests/limits.
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: default-limits
+spec:
+  limits:
+    - type: Container
+      default:              # applied as "limits" if none given
+        cpu: "200m"
+        memory: "256Mi"
+      defaultRequest:       # applied as "requests" if none given
+        cpu: "100m"
+        memory: "128Mi"
+      max:                  # a container may not exceed these
+        cpu: "1"
+        memory: "1Gi"
+      min:                  # nor go below these
+        cpu: "50m"
+        memory: "64Mi"
+---
+# A ResourceQuota caps the TOTAL resources the whole namespace may use,
+# plus object counts. Applying to a namespace forces every Pod to declare
+# requests/limits (otherwise creation is rejected).
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: team-quota
+spec:
+  hard:
+    requests.cpu: "2"
+    requests.memory: 2Gi
+    limits.cpu: "4"
+    limits.memory: 4Gi
+    pods: "20"

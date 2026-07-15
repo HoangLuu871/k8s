@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: data-pvc
+  namespace: default
+  labels:
+    app: demo
+    env: lab
+  annotations:
+    course.k8s.io/module: "03-config-storage"
+    course.k8s.io/description: "PVC for the persistence lab — uses the default StorageClass"
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+  # Leave storageClassName unset to use the cluster's default StorageClass
+  # (e.g. `standard` on kind/minikube). Uncomment to pin a specific one.
+  # storageClassName: standard

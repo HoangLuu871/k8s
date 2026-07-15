@@ -1,0 +1,54 @@
+# 07-securitycontext.yaml — a hardened Pod that satisfies the Restricted PSA level
+# Apply:  kubectl apply -f 07-securitycontext.yaml
+# Runs nginx-unprivileged (listens on 8080, not 80) so it works as non-root.
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: hardened
+  namespace: default
+  labels:
+    app: demo
+    env: lab
+  annotations:
+    course.k8s.io/module: "07-security"
+    course.k8s.io/description: "securityContext hardened to pass Pod Security 'restricted'"
+spec:
+  # Pod-level securityContext applies to all containers.
+  securityContext:
+    runAsNonRoot: true          # kubelet refuses to start if the image runs as UID 0
+    runAsUser: 101              # nginx-unprivileged's non-root user
+    runAsGroup: 101
+    fsGroup: 101
+    seccompProfile:
+      type: RuntimeDefault      # required by the 'restricted' PSA level
+  containers:
+    - name: web
+      image: nginxinc/nginx-unprivileged:1.27
+      ports:
+        - containerPort: 8080
+      # Container-level securityContext overrides / adds to the pod-level one.
+      securityContext:
+        allowPrivilegeEscalation: false   # cannot gain more privs than parent (no setuid)
+        readOnlyRootFilesystem: true      # the container's /
+        capabilities:
+          drop: ["ALL"]                   # drop every Linux capability
+      # readOnlyRootFilesystem means the app cannot write to disk, so mount
+      # emptyDir volumes for the paths nginx must write to.
+      volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+        - name: cache
+          mountPath: /var/cache/nginx
+        - name: run
+          mountPath: /var/run
+      resources:
+        requests: { cpu: "50m", memory: "64Mi" }
+        limits:   { cpu: "200m", memory: "128Mi" }
+  volumes:
+    - name: tmp
+      emptyDir: {}
+    - name: cache
+      emptyDir: {}
+    - name: run
+      emptyDir: {}

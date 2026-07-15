@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Task App — K8s Fullstack Capstone</title>
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 640px; margin: 3rem auto; padding: 0 1rem; }
+      h1 { font-size: 1.5rem; }
+      form { display: flex; gap: .5rem; margin: 1rem 0; }
+      input { flex: 1; padding: .5rem; }
+      button { padding: .5rem 1rem; cursor: pointer; }
+      li { padding: .4rem 0; border-bottom: 1px solid #eee; }
+      .meta { color: #888; font-size: .8rem; }
+    </style>
+  </head>
+  <body>
+    <h1>📋 Tasks</h1>
+    <form id="f">
+      <input id="t" placeholder="New task…" autocomplete="off" />
+      <button>Add</button>
+    </form>
+    <p class="meta" id="src"></p>
+    <ul id="list"></ul>
+    <script>
+      // Static SPA. nginx proxies /api to the API Service inside the cluster.
+      const list = document.getElementById("list");
+      const src = document.getElementById("src");
+      async function load() {
+        const r = await fetch("/api/tasks");
+        const data = await r.json();
+        src.textContent = "served from: " + data.source;
+        list.innerHTML = "";
+        for (const task of data.tasks) {
+          const li = document.createElement("li");
+          li.textContent = task.title;
+          list.appendChild(li);
+        }
+      }
+      document.getElementById("f").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const t = document.getElementById("t");
+        if (!t.value) return;
+        await fetch("/api/tasks", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ title: t.value }),
+        });
+        t.value = "";
+        load();
+      });
+      load();
+    </script>
+  </body>
+</html>

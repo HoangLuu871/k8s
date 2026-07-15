@@ -1,0 +1,54 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: node-logger
+  labels:
+    app: node-logger
+  annotations:
+    course.k8s.io/module: "05-workloads"
+    course.k8s.io/description: "One log-tailing pod per node (a typical DaemonSet use case)"
+spec:
+  selector:
+    matchLabels:
+      app: node-logger
+  updateStrategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+  template:
+    metadata:
+      labels:
+        app: node-logger
+    spec:
+      # Tolerate control-plane taints so the agent also lands on control-plane nodes.
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+      containers:
+        - name: logger
+          image: busybox:1.36
+          command:
+            - /bin/sh
+            - -c
+            - 'while true; do echo "[$(date)] node=$NODE_NAME healthy"; sleep 30; done'
+          env:
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+          resources:
+            requests:
+              cpu: "20m"
+              memory: "32Mi"
+            limits:
+              cpu: "100m"
+              memory: "64Mi"
+          volumeMounts:
+            - name: varlog
+              mountPath: /var/log
+              readOnly: true
+      volumes:
+        - name: varlog
+          hostPath:
+            path: /var/log

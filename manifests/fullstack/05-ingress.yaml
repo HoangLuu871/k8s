@@ -1,0 +1,34 @@
+# Ingress — single entry point. Routes / to the frontend and /api to the API.
+# Requires an ingress controller (e.g. ingress-nginx). For TLS, see the commented tls block.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: taskapp
+  namespace: taskapp
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /$1
+spec:
+  ingressClassName: nginx
+  # --- TLS (uncomment once you have a cert Secret, e.g. from cert-manager) ---
+  # tls:
+  #   - hosts:
+  #       - taskapp.local
+  #     secretName: taskapp-tls
+  rules:
+    - host: taskapp.local
+      http:
+        paths:
+          - path: /api/(.*)
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: api
+                port:
+                  number: 8080
+          - path: /(.*)
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: frontend
+                port:
+                  number: 80

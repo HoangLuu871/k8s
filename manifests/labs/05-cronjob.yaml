@@ -1,0 +1,36 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: hello-cron
+  labels:
+    app: hello-cron
+  annotations:
+    course.k8s.io/module: "05-workloads"
+    course.k8s.io/description: "CronJob that prints the date every minute"
+spec:
+  schedule: "* * * * *"           # every minute
+  concurrencyPolicy: Forbid       # skip a run if the previous one is still going
+  startingDeadlineSeconds: 30     # if a run is >30s late, give up on it
+  successfulJobsHistoryLimit: 3   # keep the last 3 completed Jobs
+  failedJobsHistoryLimit: 1       # keep the last 1 failed Job
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 60
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: hello
+              image: busybox:1.36
+              command:
+                - /bin/sh
+                - -c
+                - 'date; echo "Hello from the CronJob"; sleep 5'
+              resources:
+                requests:
+                  cpu: "20m"
+                  memory: "16Mi"
+                limits:
+                  cpu: "100m"
+                  memory: "64Mi"

@@ -1,0 +1,26 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: nginx-lab
+  namespace: default
+  labels:
+    app: nginx
+    tier: web
+    env: lab
+  annotations:
+    course.k8s.io/module: "01-fundamentals"
+    course.k8s.io/description: "Simple nginx pod for the fundamentals labs"
+spec:
+  containers:
+    - name: nginx
+      image: nginx:1.27
+      ports:
+        - containerPort: 80
+          name: http
+      resources:
+        requests:
+          cpu: "50m"
+          memory: "64Mi"
+        limits:
+          cpu: "250m"
+          memory: "128Mi"

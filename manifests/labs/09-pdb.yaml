@@ -1,0 +1,70 @@
+# A PodDisruptionBudget (PDB) protects an app during VOLUNTARY disruptions
+# (node drain, cluster upgrade, autoscaler scale-down). It does NOT protect
+# against involuntary disruptions (hardware failure, OOM kill, kubectl delete pod).
+#
+# Apply this bundle, then `kubectl drain` a node to watch the PDB be respected.
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pdb-demo
+  labels:
+    app: pdb-demo
+spec:
+  replicas: 3
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app: pdb-demo
+  template:
+    metadata:
+      labels:
+        app: pdb-demo
+    spec:
+      # Graceful shutdown: give the app time to finish in-flight requests.
+      terminationGracePeriodSeconds: 30
+      # Spread replicas across nodes so one node draining cannot take them all.
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: pdb-demo
+      containers:
+        - name: web
+          image: nginx:1.27
+          ports:
+            - containerPort: 80
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            periodSeconds: 5
+          lifecycle:
+            preStop:
+              # Sleep on SIGTERM so the endpoint is removed from Service
+              # Endpoints BEFORE nginx stops accepting connections -> zero-downtime.
+              exec:
+                command: ["/bin/sh", "-c", "sleep 5"]
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "200m"
+              memory: "128Mi"
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: pdb-demo
+spec:
+  # Keep AT LEAST 2 pods available at all times during voluntary disruptions.
+  # Use EITHER minAvailable OR maxUnavailable, not both.
+  # Values can be an integer (2) or a percentage ("50%").
+  minAvailable: 2
+  # maxUnavailable: 1     # equivalent alternative for a 3-replica app
+  selector:
+    matchLabels:
+      app: pdb-demo
