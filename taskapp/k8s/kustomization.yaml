@@ -1,15 +1,15 @@
 # Deploy the whole stack with a single command:
-#   kubectl apply -k manifests/fullstack/
+#   kubectl apply -k taskapp/k8s/
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: taskapp
 resources:
-  - 00-namespace.yaml
-  - 01-postgres.yaml
-  - 02-redis.yaml
-  - 03-api.yaml
-  - 04-frontend.yaml
-  - 05-ingress.yaml
-  - 06-hpa-pdb.yaml
+  - namespace.yaml
+  - postgres.yaml
+  - redis.yaml
+  - api.yaml
+  - frontend.yaml
+  - ingress.yaml
+  - hpa-pdb.yaml
   # NetworkPolicies require a CNI that enforces them; enable when your cluster supports it:
-  # - 07-networkpolicy.yaml
+  # - networkpolicy.yaml

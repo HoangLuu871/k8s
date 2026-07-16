@@ -1,0 +1,27 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: demo
+spec:
+  containers:
+    - name: app
+      image: busybox:1.36
+      command: ["sh", "-c", "sleep 3600"]
+      envFrom:
+        - configMapRef: { name: app-config }   # tất cả key ConfigMap thành env
+      env:
+        - name: DB_PASSWORD                     # một key Secret thành env
+          valueFrom:
+            secretKeyRef: { name: app-secret, key: DB_PASSWORD }
+      volumeMounts:
+        - name: config-vol
+          mountPath: /etc/app
+          readOnly: true
+        - name: secret-vol
+          mountPath: /etc/secret
+          readOnly: true
+  volumes:
+    - name: config-vol
+      configMap: { name: app-config }
+    - name: secret-vol
+      secret: { secretName: app-secret }

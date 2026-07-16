@@ -31,7 +31,7 @@ Every tier maps to concepts you've learned:
 | Scale/resilience | HPA + PodDisruptionBudget | 08, 09 |
 | Security | securityContext + NetworkPolicy + PSA | 07 |
 
-📌 All manifests live in [`../../manifests/fullstack/`](../../manifests/fullstack/). The reference app source is in [`../../app/`](../../app/).
+📌 All manifests live in [`../../taskapp/k8s/`](../../taskapp/k8s/). The reference app source is in [`../../taskapp/`](../../taskapp/).
 
 ---
 
@@ -50,8 +50,8 @@ By the end you will have:
 
 ## 1. Understand the app
 
-- **Frontend** ([`app/frontend/`](../../app/frontend/)) — a static `index.html` SPA served by unprivileged nginx. nginx proxies `/api` to the API Service by its DNS name `api.taskapp.svc.cluster.local`.
-- **API** ([`app/api/`](../../app/api/)) — Express server exposing `GET/POST /api/tasks` and health endpoints `/healthz/live` and `/healthz/ready`. Reads DB/Redis config from env (injected by ConfigMap + Secret). Caches the task list in Redis for 10s.
+- **Frontend** ([`taskapp/frontend/`](../../taskapp/frontend/)) — a static `index.html` SPA served by unprivileged nginx. nginx proxies `/api` to the API Service by its DNS name `api.taskapp.svc.cluster.local`.
+- **API** ([`taskapp/api/`](../../taskapp/api/)) — Express server exposing `GET/POST /api/tasks` and health endpoints `/healthz/live` and `/healthz/ready`. Reads DB/Redis config from env (injected by ConfigMap + Secret). Caches the task list in Redis for 10s.
 - **PostgreSQL** — the durable store. Runs as a StatefulSet so its data survives pod restarts via a PVC.
 - **Redis** — an ephemeral cache (no persistence).
 
@@ -64,7 +64,7 @@ By the end you will have:
 The manifests reference `ghcr.io/your-org/taskapp-api:1.0.0` and `...frontend:1.0.0`. Build your own and push to a registry your cluster can pull from.
 
 ```bash
-cd app/api
+cd taskapp/api
 docker build -t ghcr.io/your-org/taskapp-api:1.0.0 .
 docker push ghcr.io/your-org/taskapp-api:1.0.0
 
@@ -82,11 +82,11 @@ kind load docker-image ghcr.io/your-org/taskapp-frontend:1.0.0 --name k8s-course
 
 # minikube — build straight into the cluster's docker
 eval $(minikube docker-env)
-docker build -t ghcr.io/your-org/taskapp-api:1.0.0 app/api
-docker build -t ghcr.io/your-org/taskapp-frontend:1.0.0 app/frontend
+docker build -t ghcr.io/your-org/taskapp-api:1.0.0 taskapp/api
+docker build -t ghcr.io/your-org/taskapp-frontend:1.0.0 taskapp/frontend
 ```
 
-Then edit the two `image:` lines in [`03-api.yaml`](../../manifests/fullstack/03-api.yaml) and [`04-frontend.yaml`](../../manifests/fullstack/04-frontend.yaml) to match your tags (or use `kubectl set image` later).
+Then edit the two `image:` lines in [`api.yaml`](../../taskapp/k8s/api.yaml) and [`frontend.yaml`](../../taskapp/k8s/frontend.yaml) to match your tags (or use `kubectl set image` later).
 
 ---
 
@@ -105,7 +105,7 @@ kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/main
 Deploy everything with Kustomize:
 
 ```bash
-kubectl apply -k manifests/fullstack/
+kubectl apply -k taskapp/k8s/
 ```
 
 Watch it come up (order matters — the API's init container waits for Postgres):
@@ -217,12 +217,12 @@ kubectl -n taskapp get pods -w
 ## 8. Harden it (optional, needs a policy-capable CNI)
 
 ```bash
-kubectl apply -f manifests/fullstack/07-networkpolicy.yaml
+kubectl apply -f taskapp/k8s/networkpolicy.yaml
 ```
 
 Now the API is reachable only from the frontend, and the databases only from the API. Try to `curl` postgres from a random pod — it'll hang/fail.
 
-For TLS, install cert-manager, issue a certificate into a Secret named `taskapp-tls`, and uncomment the `tls:` block in [`05-ingress.yaml`](../../manifests/fullstack/05-ingress.yaml).
+For TLS, install cert-manager, issue a certificate into a Secret named `taskapp-tls`, and uncomment the `tls:` block in [`ingress.yaml`](../../taskapp/k8s/ingress.yaml).
 
 ---
 
@@ -247,7 +247,7 @@ For TLS, install cert-manager, issue a certificate into a Secret named `taskapp-
 ## 10. Clean up
 
 ```bash
-kubectl delete -k manifests/fullstack/
+kubectl delete -k taskapp/k8s/
 # or: kubectl delete namespace taskapp
 ```
 

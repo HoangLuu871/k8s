@@ -31,7 +31,7 @@ Mỗi tầng ánh xạ tới các khái niệm bạn đã học:
 | Scale/độ bền | HPA + PodDisruptionBudget | 08, 09 |
 | Bảo mật | securityContext + NetworkPolicy + PSA | 07 |
 
-📌 Toàn bộ manifest nằm trong [`../../manifests/fullstack/`](../../manifests/fullstack/). Mã nguồn app tham khảo nằm trong [`../../app/`](../../app/).
+📌 Toàn bộ manifest nằm trong [`../../taskapp/k8s/`](../../taskapp/k8s/). Mã nguồn app tham khảo nằm trong [`../../taskapp/`](../../taskapp/).
 
 ---
 
@@ -50,8 +50,8 @@ Sau module này bạn sẽ:
 
 ## 1. Hiểu ứng dụng
 
-- **Frontend** ([`app/frontend/`](../../app/frontend/)) — SPA `index.html` tĩnh, phục vụ bởi nginx unprivileged. nginx proxy `/api` tới API Service theo tên DNS `api.taskapp.svc.cluster.local`.
-- **API** ([`app/api/`](../../app/api/)) — server Express expose `GET/POST /api/tasks` và các endpoint health `/healthz/live`, `/healthz/ready`. Đọc config DB/Redis từ env (được tiêm bởi ConfigMap + Secret). Cache danh sách task trong Redis 10 giây.
+- **Frontend** ([`taskapp/frontend/`](../../taskapp/frontend/)) — SPA `index.html` tĩnh, phục vụ bởi nginx unprivileged. nginx proxy `/api` tới API Service theo tên DNS `api.taskapp.svc.cluster.local`.
+- **API** ([`taskapp/api/`](../../taskapp/api/)) — server Express expose `GET/POST /api/tasks` và các endpoint health `/healthz/live`, `/healthz/ready`. Đọc config DB/Redis từ env (được tiêm bởi ConfigMap + Secret). Cache danh sách task trong Redis 10 giây.
 - **PostgreSQL** — kho lưu trữ bền. Chạy dưới dạng StatefulSet để dữ liệu tồn tại qua các lần pod restart nhờ PVC.
 - **Redis** — cache tạm thời (không lưu trữ bền).
 
@@ -64,7 +64,7 @@ Sau module này bạn sẽ:
 Manifest tham chiếu `ghcr.io/your-org/taskapp-api:1.0.0` và `...frontend:1.0.0`. Hãy build image của riêng bạn và push lên registry mà cluster có thể kéo được.
 
 ```bash
-cd app/api
+cd taskapp/api
 docker build -t ghcr.io/your-org/taskapp-api:1.0.0 .
 docker push ghcr.io/your-org/taskapp-api:1.0.0
 
@@ -82,11 +82,11 @@ kind load docker-image ghcr.io/your-org/taskapp-frontend:1.0.0 --name k8s-course
 
 # minikube — build thẳng vào docker của cluster
 eval $(minikube docker-env)
-docker build -t ghcr.io/your-org/taskapp-api:1.0.0 app/api
-docker build -t ghcr.io/your-org/taskapp-frontend:1.0.0 app/frontend
+docker build -t ghcr.io/your-org/taskapp-api:1.0.0 taskapp/api
+docker build -t ghcr.io/your-org/taskapp-frontend:1.0.0 taskapp/frontend
 ```
 
-Sau đó sửa hai dòng `image:` trong [`03-api.yaml`](../../manifests/fullstack/03-api.yaml) và [`04-frontend.yaml`](../../manifests/fullstack/04-frontend.yaml) cho khớp tag của bạn (hoặc dùng `kubectl set image` sau).
+Sau đó sửa hai dòng `image:` trong [`api.yaml`](../../taskapp/k8s/api.yaml) và [`frontend.yaml`](../../taskapp/k8s/frontend.yaml) cho khớp tag của bạn (hoặc dùng `kubectl set image` sau).
 
 ---
 
@@ -105,7 +105,7 @@ kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/main
 Triển khai mọi thứ bằng Kustomize:
 
 ```bash
-kubectl apply -k manifests/fullstack/
+kubectl apply -k taskapp/k8s/
 ```
 
 Theo dõi quá trình khởi động (thứ tự quan trọng — init container của API chờ Postgres):
@@ -217,12 +217,12 @@ kubectl -n taskapp get pods -w
 ## 8. Tăng cường bảo mật (tùy chọn, cần CNI hỗ trợ policy)
 
 ```bash
-kubectl apply -f manifests/fullstack/07-networkpolicy.yaml
+kubectl apply -f taskapp/k8s/networkpolicy.yaml
 ```
 
 Giờ API chỉ truy cập được từ frontend, và database chỉ từ API. Thử `curl` postgres từ một pod bất kỳ — nó sẽ treo/thất bại.
 
-Với TLS, cài cert-manager, phát hành certificate vào một Secret tên `taskapp-tls`, rồi bỏ comment khối `tls:` trong [`05-ingress.yaml`](../../manifests/fullstack/05-ingress.yaml).
+Với TLS, cài cert-manager, phát hành certificate vào một Secret tên `taskapp-tls`, rồi bỏ comment khối `tls:` trong [`ingress.yaml`](../../taskapp/k8s/ingress.yaml).
 
 ---
 
@@ -247,7 +247,7 @@ Với TLS, cài cert-manager, phát hành certificate vào một Secret tên `ta
 ## 10. Dọn dẹp
 
 ```bash
-kubectl delete -k manifests/fullstack/
+kubectl delete -k taskapp/k8s/
 # hoặc: kubectl delete namespace taskapp
 ```
 
